@@ -29,7 +29,7 @@ use crate::store::RecordRow;
 use crate::tr;
 use crate::workflow::Workflow;
 
-pub const FULLTEXT_TYPES: [&str; 3] = ["FullTextStatusSet", "ZoteroLibraryLinked", "ZoteroItemMapped"];
+pub const FULLTEXT_TYPES: [&str; 4] = ["FullTextStatusSet", "ZoteroLibraryLinked", "ZoteroItemMapped", "LibraryLinked"];
 const FOLDER_KEY: &str = "fulltext_folder";
 /// Tiefe und Zahl der Dateien, bis zu der ein Ordner durchsucht wird.
 const MAX_DEPTH: usize = 8;
@@ -49,10 +49,12 @@ const MIN_NAME: usize = 12;
 pub struct FullText {
     /// `retrieved` oder `unavailable`.
     pub status: String,
-    /// `folder` oder `zotero`; leer bei `unavailable`.
+    /// `folder`, `zotero` oder `library`; leer bei `unavailable`.
     pub origin: String,
-    /// Pfad relativ zum verknüpften Ordner.
+    /// Pfad relativ zum verknüpften Ordner, bei `library` relativ zu einem Ordner der Bibliothek.
     pub path: String,
+    /// Bei `library` das Programm.
+    pub tool: String,
     /// Schlüssel des Anhangs in Zotero.
     pub zotero_key: String,
     pub sha256: String,
@@ -73,10 +75,19 @@ pub struct ZoteroLink {
     pub name: String,
 }
 
+/// Bibliothek einer Literaturverwaltung, die die Leitung für das Team verknüpft hat: Programm und Name
+/// der Datei. Wo die eigene Kopie liegt, weiß nur jeder Rechner selbst.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TeamLibrary {
+    pub tool: String,
+    pub name: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct FullTexts {
     pub status: BTreeMap<Uuid, FullText>,
     pub zotero: Option<ZoteroLink>,
+    pub library: Option<TeamLibrary>,
     /// Eintrag → Zotero-Eintrag.
     pub items: BTreeMap<Uuid, String>,
 }
@@ -99,6 +110,7 @@ impl FullTexts {
                                 status: status.to_string(),
                                 origin: text("origin"),
                                 path: text("path"),
+                                tool: text("tool"),
                                 zotero_key: text("zotero_key"),
                                 sha256: text("sha256"),
                                 size: e.payload.get("size").and_then(Value::as_i64).unwrap_or(0),
@@ -114,6 +126,7 @@ impl FullTexts {
                     }
                 }
                 "ZoteroLibraryLinked" => out.zotero = serde_json::from_value(e.payload.clone()).ok(),
+                "LibraryLinked" => out.library = serde_json::from_value(e.payload.clone()).ok(),
                 _ => {
                     for item in e.payload.get("items").and_then(Value::as_array).into_iter().flatten() {
                         let Some(id) = id_of(item) else { continue };
@@ -227,6 +240,8 @@ pub struct Suggestion {
     pub basis: &'static str,
     /// Ähnlichkeit von Dateiname und Titel in Prozent; 100 bei gleicher DOI, 0 bei Autor und Jahr.
     pub similarity: i64,
+    /// `folder`: Pfad im verknüpften Ordner; `library`: Pfad in der verknüpften Bibliothek.
+    pub origin: &'static str,
 }
 
 fn alnum(text: &str) -> String {
@@ -338,6 +353,7 @@ pub fn suggest(records: &[RecordRow], files: &[FolderFile]) -> Vec<Suggestion> {
             size: files[f].size,
             basis,
             similarity: percent,
+            origin: "folder",
         });
     }
     out.sort_by(|a, b| a.path.cmp(&b.path));
@@ -450,7 +466,8 @@ pub struct FullTextRow {
     /// `false` bei Einträgen mit Status, die (noch) nicht zu den Eingeschlossenen gehören.
     pub needed: bool,
     pub fulltext: Option<FullText>,
-    /// Bei Dateien aus dem Ordner: `ok` oder `missing`; sonst leer. Die Prüfsumme prüft erst das Öffnen.
+    /// `received` bei einer von der Leitung erhaltenen Datei, bei Dateien aus dem Ordner `ok` oder
+    /// `missing`; sonst leer. Die Prüfsumme prüft erst das Öffnen.
     pub file: &'static str,
     pub zotero_item: Option<String>,
 }
@@ -464,6 +481,17 @@ pub struct FullTextOverview {
     pub needed: i64,
     pub retrieved: i64,
     pub unavailable: i64,
+    /// Volltexte, die als Datei der Leitung auf diesem Rechner liegen.
+    pub received: i64,
+    /// Ordner der erhaltenen Volltexte; steht nicht im Log.
+    pub received_folder: Option<String>,
+    /// Einträge mit gemerktem Dateiverweis aus einem Export.
+    pub links: i64,
+    /// Bibliothek einer Literaturverwaltung, die auf diesem Rechner verknüpft ist; steht nicht im Log.
+    pub library: Option<crate::library::LibraryLink>,
+    /// Bibliothek, die die Leitung für das Team verknüpft hat (aus dem Log).
+    pub team_library: Option<TeamLibrary>,
+    pub library_found: bool,
     pub rows: Vec<FullTextRow>,
 }
 
@@ -491,7 +519,7 @@ pub enum Location {
     Zotero(String),
 }
 
-fn hash_file(path: &Path) -> Result<(String, i64)> {
+pub(crate) fn hash_file(path: &Path) -> Result<(String, i64)> {
     let data = std::fs::read(path).map_err(io)?;
     Ok((sha256_hex(&data), data.len() as i64))
 }
@@ -531,7 +559,7 @@ impl Review {
         Ok(decided.into_iter().filter(|(_, included)| *included).map(|(id, _)| id).collect())
     }
 
-    fn scope_now(&self) -> Result<BTreeSet<Uuid>> {
+    pub(crate) fn scope_now(&self) -> Result<BTreeSet<Uuid>> {
         let state = self.state()?;
         let stages: Vec<StageState> =
             state.stage_ids.iter().filter_map(|id| StageState::build(id, &self.store.stage_events(id).ok()?)).collect();
@@ -560,7 +588,7 @@ impl Review {
         self.store.set_meta(FOLDER_KEY, &value)
     }
 
-    fn linked_folder(&self) -> Result<PathBuf> {
+    pub(crate) fn linked_folder(&self) -> Result<PathBuf> {
         let folder =
             self.fulltext_folder()?.ok_or_else(|| invalid(tr!("Auf diesem Rechner ist kein Ordner verknüpft.")))?;
         folder
@@ -569,7 +597,7 @@ impl Review {
     }
 
     /// Pfad innerhalb des Ordners als (relativ, absolut). Weist alles ab, was außerhalb liegt.
-    fn inside_folder(&self, folder: &Path, path: &str) -> Result<(String, PathBuf)> {
+    pub(crate) fn inside_folder(&self, folder: &Path, path: &str) -> Result<(String, PathBuf)> {
         let given = Path::new(path);
         let joined = if given.is_absolute() { given.to_path_buf() } else { folder.join(given) };
         let full = joined.canonicalize().map_err(|_| not_found(tr!("Die Datei „{}“ gibt es nicht.", path)))?;
@@ -592,13 +620,24 @@ impl Review {
         let root = folder.as_ref().and_then(|f| f.canonicalize().ok());
         let ids: BTreeSet<Uuid> = needed.iter().chain(fulltexts.status.keys()).copied().collect();
         let mut rows = Vec::new();
+        let mut received = 0;
         for id in ids {
             let Some(record) = self.store.record(&id)? else { continue };
             let fulltext = fulltexts.status.get(&id).cloned();
+            let here = match &fulltext {
+                Some(f) if f.status == "retrieved" => self.received_file(&f.sha256)?.is_some(),
+                _ => false,
+            };
+            received += here as i64;
             let file = match (&fulltext, &root) {
+                _ if here => "received",
                 (Some(f), Some(root)) if f.origin == "folder" => match root.join(&f.path).is_file() {
                     true => "ok",
                     false => "missing",
+                },
+                (Some(f), _) if f.origin == "library" => match self.library_file(&f.path) {
+                    Ok(_) => "ok",
+                    Err(_) => "missing",
                 },
                 _ => "",
             };
@@ -616,19 +655,26 @@ impl Review {
         }
         rows.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()).then(a.record_id.cmp(&b.record_id)));
         let (retrieved, unavailable) = fulltexts.counts(&needed);
+        let library = self.library()?;
         Ok(FullTextOverview {
             folder: folder.map(|f| f.to_string_lossy().to_string()),
             folder_found: root.is_some(),
             zotero: fulltexts.zotero,
+            team_library: fulltexts.library,
             needed: needed.len() as i64,
             retrieved,
             unavailable,
+            received,
+            received_folder: self.received_folder()?.map(|f| f.to_string_lossy().to_string()),
+            links: self.fulltext_link_count()? as i64,
+            library_found: library.as_ref().is_some_and(|l| Path::new(&l.path).exists()),
+            library,
             rows,
         })
     }
 
     /// Einträge, die einen Volltext brauchen und noch keinen Status haben.
-    fn open_records(&self, fulltexts: &FullTexts) -> Result<Vec<RecordRow>> {
+    pub(crate) fn open_records(&self, fulltexts: &FullTexts) -> Result<Vec<RecordRow>> {
         let mut out = Vec::new();
         for id in self.scope_now()?.iter().filter(|id| !fulltexts.status.contains_key(id)) {
             out.extend(self.store.record(id)?);
@@ -655,7 +701,7 @@ impl Review {
         Ok(suggest(&records, &files))
     }
 
-    fn require_record(&self, id: &Uuid) -> Result<RecordRow> {
+    pub(crate) fn require_record(&self, id: &Uuid) -> Result<RecordRow> {
         self.store.record(id)?.ok_or_else(|| not_found(tr!("Eintrag nicht gefunden.")))
     }
 
@@ -674,6 +720,38 @@ impl Review {
             payloads.push(json!({
                 "record_id": item.record_id.to_string(), "status": "retrieved", "origin": "folder",
                 "path": relative, "sha256": sha256, "size": size,
+            }));
+        }
+        let tx = self.store.conn().unchecked_transaction()?;
+        for payload in payloads {
+            self.append("FullTextStatusSet", None, payload)?;
+        }
+        tx.commit()?;
+        Ok(list.len())
+    }
+
+    /// Ordnet Dateien zu, die in der verknüpften Bibliothek liegen bleiben (wie bei Zotero): Im Log stehen
+    /// Programm, Pfad innerhalb der Bibliothek und Prüfsumme. Jede Person liest die Datei aus ihrer eigenen
+    /// Kopie der Bibliothek. Geht nur, wenn die Leitung die Bibliothek für das Team verknüpft hat.
+    pub fn assign_from_library(&self, list: &[Assign]) -> Result<usize> {
+        require(&self.state()?, &self.me.actor_id, &WRITE_ROLES)?;
+        if list.is_empty() {
+            return Err(invalid(tr!("Keine Zuordnung gewählt.")));
+        }
+        let team = self
+            .fulltexts()?
+            .library
+            .ok_or_else(|| invalid(tr!("Für das Team ist keine Bibliothek verknüpft. Das macht die Leitung.")))?;
+        let mut payloads = Vec::new();
+        for item in list {
+            self.require_record(&item.record_id)?;
+            if !crate::catalog::is_relative_path(&item.path) {
+                return Err(invalid(tr!("„{}“ ist kein Pfad innerhalb der Bibliothek.", item.path)));
+            }
+            let (sha256, size) = hash_file(&self.library_file(&item.path)?)?;
+            payloads.push(json!({
+                "record_id": item.record_id.to_string(), "status": "retrieved", "origin": "library",
+                "tool": team.tool, "path": item.path, "sha256": sha256, "size": size,
             }));
         }
         let tx = self.store.conn().unchecked_transaction()?;
@@ -772,8 +850,13 @@ impl Review {
             .fulltext_of(record_id)?
             .filter(|f| f.status == "retrieved")
             .ok_or_else(|| not_found(tr!("Zu diesem Eintrag ist kein Volltext beschafft.")))?;
+        // Eine Datei, die die Leitung geschickt hat, gilt vor Ordner und Zotero.
+        if let Some(path) = self.received_file(&fulltext.sha256)? {
+            return Ok(Location::Folder(path));
+        }
         match fulltext.origin.as_str() {
             "zotero" => Ok(Location::Zotero(fulltext.zotero_key)),
+            "library" => Ok(Location::Folder(self.library_file(&fulltext.path)?)),
             _ => Ok(Location::Folder(self.linked_folder()?.join(&fulltext.path))),
         }
     }
@@ -801,10 +884,20 @@ impl Review {
     /// Prüft alle Volltexte aus dem Ordner gegen ihre Prüfsummen.
     pub fn verify_fulltexts(&self) -> Result<Vec<FileProblem>> {
         require(&self.state()?, &self.me.actor_id, &ROLES)?;
-        let folder = self.linked_folder()?;
+        let fulltexts = self.fulltexts()?;
+        // Ohne Ordner lässt sich nur prüfen, was in der Bibliothek liegt.
+        let folder = match fulltexts.status.values().any(|f| f.origin == "library") {
+            true => self.linked_folder().ok(),
+            false => Some(self.linked_folder()?),
+        };
         let mut out = Vec::new();
-        for (id, fulltext) in self.fulltexts()?.status.iter().filter(|(_, f)| f.origin == "folder") {
-            let problem = match hash_file(&folder.join(&fulltext.path)) {
+        for (id, fulltext) in fulltexts.status.iter().filter(|(_, f)| f.origin == "folder" || f.origin == "library") {
+            let place = match fulltext.origin.as_str() {
+                "library" => self.library_file(&fulltext.path).ok(),
+                _ => folder.as_ref().map(|f| f.join(&fulltext.path)),
+            };
+            let Some(place) = place.or_else(|| (fulltext.origin == "library").then(PathBuf::new)) else { continue };
+            let problem = match hash_file(&place) {
                 Err(_) => "missing",
                 Ok((sum, _)) if sum != fulltext.sha256 => "changed",
                 Ok(_) => continue,

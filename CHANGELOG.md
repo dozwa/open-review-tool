@@ -14,7 +14,50 @@ Dialog für Updates zeigt den Abschnitt der neuen Version. Nummern wie #7 sind I
 
 ## Auf `dev`, in keiner Version
 
-Noch nichts.
+- **Volltexte aus der Literaturverwaltung zuordnen (#42):** RIS- und BibTeX-Exporte nennen oft die PDF zu
+  einem Eintrag (EndNote, JabRef, Zotero, Mendeley). Der Import liest diese Verweise mit, und im Reiter
+  „Volltexte“ schlägt „Dateien suchen“ die Zuordnung vor. Ein Export lässt sich auch später nur dafür
+  einlesen. Die Pfade bleiben auf diesem Rechner; ins Log und an das Team gehen sie nicht mehr, auch nicht in
+  den Daten des Eintrags.
+- **EndNote XML importieren (#43):** Der Import liest jetzt auch den XML-Export von EndNote (Datei,
+  Exportieren, Dateityp XML), samt der angehängten PDFs. Liegt die XML-Datei neben der Bibliothek, findet
+  „Dateien suchen“ sie im Ordner `<Bibliothek>.Data`.
+- **JabRef:** Lamella sucht die Dateien einer JabRef-Bibliothek auch in den Ordnern, die JabRef in der
+  `.bib`-Datei festhält.
+- **Bibliotheken von EndNote, Citavi und JabRef verknüpfen (#43):** Lamella liest die Bibliothek direkt, ohne
+  Export: EndNote (`.enl`, ab X9.3; EndNote dabei schließen), Citavi 6 und 7 (`.ctv6`, auf Mac und Linux und
+  für Cloud-Projekte das Archiv `.ctv6archive`) und JabRef (`.bib`). Die Verknüpfung bleibt auf diesem
+  Rechner; kommen später PDFs dazu, liest „Neu lesen“ im Reiter „Volltexte“ sie nach. Die Einträge der
+  Bibliothek lassen sich unter „Import“ ins Review übernehmen. Lamella ändert nichts an der Bibliothek.
+  **Experimentell:** Erprobt ist bisher nur Zotero. Das direkte Lesen von EndNote, Citavi und JabRef ist an
+  selbst gebauten Dateien und wenigen offenen Beispielen geprüft, nicht an echten Bibliotheken mit PDFs; die
+  App kennzeichnet es so. Rückmeldungen sind willkommen.
+- **Einträge aus der Literaturverwaltung übernehmen:** Titel, Autoren, Jahr, Zeitschrift, Abstract, DOI und
+  Schlagwörter kommen jetzt auch direkt aus Zotero („Aus Zotero übernehmen“), wie schon aus EndNote, Citavi
+  und JabRef. Der Schritt „Literaturverwaltung“ der Einrichtung bietet das gleich nach dem Verknüpfen an.
+- **Eintrag von Hand anlegen:** Im Reiter „Import“ lässt sich ein einzelner Fund ohne Datei eintragen, etwa aus
+  der Handsuche.
+- **Volltexte bleiben in der Bibliothek (experimentell):** Verknüpft die Leitung eine Bibliothek von EndNote,
+  Citavi oder JabRef, gilt sie für das Team, wie bisher bei Zotero. Die PDFs müssen nicht mehr in einen Ordner
+  kopiert werden: Jede Person verknüpft ihre Kopie der Bibliothek und liest die Volltexte direkt daraus; die
+  Prüfsumme im Log stellt sicher, dass es dieselbe Datei ist. Im Log stehen dafür Programm und Dateiname der
+  Bibliothek, kein Pfad. **Achtung:** Wer noch Version 0.6.0 nutzt, kann Reviews mit einer so verknüpften
+  Bibliothek erst nach dem Update einlesen.
+- **Eine Gruppe „Literaturverwaltung“ im Reiter „Volltexte“:** Zotero, EndNote, Citavi, JabRef und Exporte
+  anderer Programme werden im selben Dialog verknüpft, und „Dateien suchen“ sucht in allem, was verknüpft
+  ist. Ein Export wird wie eine Bibliothek verknüpft und beim Suchen neu gelesen.
+- **Volltexte in den Ordner kopieren:** Liegt eine PDF der Literaturverwaltung außerhalb des verknüpften
+  Ordners, kopiert Lamella sie auf Wunsch hinein („Autor - Jahr - Titel.pdf“) und ordnet sie zu.
+- **Neuer Schritt „Literaturverwaltung“ in der Einrichtung:** Vor „Suche und Import“ wählst du das Programm
+  (Zotero, EndNote, Citavi, JabRef, ein anderes oder keines), verknüpfst die Bibliothek und legst den Ordner
+  für Volltexte fest. Der Schritt ist freiwillig.
+- **Volltexte im Team verteilen (#41):** Die Leitung packt die beschafften Volltexte in eine verschlüsselte
+  Datei (`.ortfiles`), auf Wunsch nur das, was seit der letzten Datei dazugekommen ist. Wer sie einliest, hat
+  die Volltexte sofort, ohne eigenen Ordner und ohne Zotero; jede PDF wird gegen die Prüfsumme im Log geprüft.
+  Ob das Teilen erlaubt ist, hängt von der Lizenz ab; Lamella verschickt nichts von selbst.
+- **Datenschutzerklärung ergänzt:** Sie beschreibt die Datei mit Volltexten, wo erhaltene Volltexte liegen und
+  was bei einer für das Team verknüpften Bibliothek im Log steht.
+  Die App bittet deshalb einmal neu um Zustimmung.
 
 ## Versionen
 

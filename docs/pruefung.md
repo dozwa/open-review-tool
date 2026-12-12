@@ -24,7 +24,29 @@
   Runde; die Zahlen stehen an der Station. Eine ersetzte Datei fällt an der Prüfsumme auf, eine fehlende wird
   gemeldet; nichts außerhalb des verknüpften Ordners lässt sich zuordnen, auch nicht über ein eingelesenes
   Ereignis mit `../` im Pfad. Jede Person verknüpft den Ordner an ihrem eigenen Ort; im Log steht kein
-  lokaler Pfad. Status darf setzen, wer Schreibrecht hat; Zotero verknüpft nur die Leitung.
+  lokaler Pfad. Status darf setzen, wer Schreibrecht hat; Zotero verknüpft nur die Leitung. Dateiverweise aus
+  RIS (`L1`, `L4`, auch `internal-pdf://` und `file://`) und BibTeX (`file` in den Schreibweisen von JabRef,
+  Zotero und Better BibTeX) werden gelesen und stehen nicht im Eintrag; aus einem Export werden nur Dateien im
+  verknüpften Ordner vorgeschlagen, sonst nennt die App den Ordner, der passt; nichts davon steht im Log oder
+  im Paket. Eine Datei mit Volltexten (`.ortfiles`) öffnet nur, wer genannt ist; keine PDF steht offen darin,
+  eingelesen wird nur, was zu einer Prüfsumme im Log passt (eine neue Fassung erst nach dem neuen Paket), die
+  Nachlieferung bringt nur Neues, eine abgeschnittene oder veränderte Datei wird abgewiesen, und wer nur lesen
+  darf, verteilt nichts.
+- **Bibliotheken von Literaturverwaltungen (#43):** EndNote XML wird mit Anhängen gelesen; eine
+  EndNote-Bibliothek (Tabelle `refs` oder `enl_refs`, eigene Sortierfolge, Papierkorb ausgelassen, gesperrte
+  Datei mit Hinweis), ein Citavi-Projekt und sein Archiv, eine JabRef-Bibliothek mit ihren Ordnern; Einträge
+  übernehmen, später neu lesen, Dateien in den Ordner kopieren und zuordnen; ohne Verknüpfung fürs Team nichts
+  davon im Log oder Paket. Verknüpft die Leitung, stehen nur Programm und Dateiname im Log; Volltexte bleiben
+  in der Bibliothek, eine zweite Person liest sie erst mit ihrer eigenen Kopie, eine andere Datei unter
+  demselben Namen fällt an der Prüfsumme auf, ein Pfad aus der Bibliothek hinaus wird abgewiesen. Einträge
+  aus einer Zotero-Antwort (Autoren, DOI und PMID aus „Extra“, Anhänge und Notizen ausgelassen) und ein
+  Eintrag von Hand werden als Import angelegt, Dubletten erkannt, nur von der Leitung.
+  Die EndNote- und Citavi-Dateien der Tests sind nach dem Schema fremder Quelltexte selbst gebaut. Zusätzlich
+  von Hand gelesen (nicht im Repository): ein echter EndNote-20-Export (ASySD, 1233 Einträge), ein echtes
+  Citavi-6-Projekt (CitaviR, 5 Einträge, ohne Dateianhänge) und JabRefs Testbibliothek mit 6 PDFs; ein
+  Durchlauf über die Entwicklungsbrücke mit einer JabRef-Bibliothek (kopieren, und fürs Team verknüpft direkt
+  aus der Bibliothek lesen). **Nicht geprüft:** das Übernehmen der Einträge gegen ein laufendes Zotero, eine echte
+  EndNote-Bibliothek (`.enl`), ein echtes Citavi-Projekt mit Anhängen, ein echtes `.ctv6archive`, Citavi 7.
 - **Bericht:** Jede Ebene des Flussdiagramms wird nachgerechnet (Eingang gleich geprüft plus nicht zugeteilt
   plus nicht beschafft; geprüft gleich eingeschlossen plus ausgeschlossen plus offen; Ausschlüsse gleich Summe
   der Gründe), vor dem Volltext, während der verblindeten Stufe, im Konflikt und nach dem Abschluss, bei der
