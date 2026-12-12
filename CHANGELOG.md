@@ -14,6 +14,12 @@ Dialog für Updates zeigt den Abschnitt der neuen Version. Nummern wie #7 sind I
 
 ## Auf `dev`, in keiner Version
 
+Noch nichts.
+
+## Versionen
+
+### 0.6.1 (2026-12-12)
+
 - **Volltexte aus der Literaturverwaltung zuordnen (#42):** RIS- und BibTeX-Exporte nennen oft die PDF zu
   einem Eintrag (EndNote, JabRef, Zotero, Mendeley). Der Import liest diese Verweise mit, und im Reiter
   „Volltexte“ schlägt „Dateien suchen“ die Zuordnung vor. Ein Export lässt sich auch später nur dafür
@@ -58,8 +64,6 @@ Dialog für Updates zeigt den Abschnitt der neuen Version. Nummern wie #7 sind I
 - **Datenschutzerklärung ergänzt:** Sie beschreibt die Datei mit Volltexten, wo erhaltene Volltexte liegen und
   was bei einer für das Team verknüpften Bibliothek im Log steht.
   Die App bittet deshalb einmal neu um Zustimmung.
-
-## Versionen
 
 ### 0.6.0 (2026-12-12)
 
