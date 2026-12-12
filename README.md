@@ -8,7 +8,13 @@
 > person works in their own copy, decisions travel as signed files, and every decision is a signed event in
 > an append-only log. What a person must not see during a blinded stage is not in their file. The interface,
 > templates, guidance and report come in German and English; this README, the changelog and the
-> [user guide in the wiki](https://github.com/dozwa/lamella/wiki) are in German.
+> [user guide in the wiki](https://github.com/dozwa/lamella/wiki) are in German. Lamella is an **alpha**: an
+> early version that has been tried on few reviews so far.
+
+> **Alpha:** Lamella ist eine frühe Fassung und noch an wenigen Reviews erprobt. Die App nennt den Stand unten
+> in der Seitenleiste. Fehler bitte über „Fehler melden“ in der App oder als
+> [Issue](https://github.com/dozwa/lamella/issues) mitteilen. Was die Stufen bedeuten und woran der Wechsel zur
+> Beta hängt, steht in [docs/reifegrad.md](docs/reifegrad.md).
 
 Lamella ist ein Open-Source-Werkzeug für Scoping Reviews (JBI), Systematic Reviews und verwandte Review-Typen,
 gebaut als native Mac-App. Es führt ein Team von der Suche über Screening, Volltexte und Extraktion bis zum
